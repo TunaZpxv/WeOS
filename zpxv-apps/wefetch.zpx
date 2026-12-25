@@ -1,0 +1,9 @@
+fn main() {
+    print("       .--.        WeOS 1.0 (Penguin)")
+    print("      |o_o |       --------------------------")
+    print("      |:_/ |       Base:    Debian 13 (Trixie)")
+    print("     //   \\ \\      Desktop: Cutefish 1.0 (Wayland + Skia)")
+    print("    (|     | )     Lang:    Zpxv v1.0 Native (/usr/local/bin/zpxv)")
+    print("   /'\\_   _/`\\     Locales: English (en_US) & Turkish (tr_TR)")
+    print("   \\___)=(___/     Switch:  weos-lang tr | weos-lang en")
+}

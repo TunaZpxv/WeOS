@@ -1,0 +1,84 @@
+name: Build WeOS 1.0 ISO
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - iso/**
+      - zpxv-apps/**
+      - .github/workflows/build-weos-iso.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: WeOS 1.0 (Debian 13 + Cutefish) - ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+
+      - name: Checkout WeOS
+        uses: actions/checkout@v4
+
+      - name: Checkout Zpxv compiler
+        uses: actions/checkout@v4
+        with:
+          repository: TunaZpxv/zpxv
+          path: zpxv-src
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Zpxv v1.0 & wefetch
+        run: |
+          (cd zpxv-src/compiler && cargo build --release)
+          mkdir -p iso/config/includes.chroot/usr/local/bin iso/config/includes.chroot/usr/share/zpxv
+          cp zpxv-src/compiler/target/release/zpxv iso/config/includes.chroot/usr/local/bin/zpxv
+          cp -r zpxv-src/std iso/config/includes.chroot/usr/share/zpxv/std
+          cp -r zpxv-src/runtime iso/config/includes.chroot/usr/share/zpxv/runtime
+          ./zpxv-src/compiler/target/release/zpxv build zpxv-apps/wefetch.zpx -o iso/config/includes.chroot/usr/local/bin/wefetch --release
+          chmod +x iso/config/includes.chroot/usr/local/bin/zpxv iso/config/includes.chroot/usr/local/bin/wefetch iso/config/includes.chroot/usr/local/bin/weos-lang
+          chmod +x iso/build.sh iso/config/hooks/normal/*.hook.* iso/config/includes.chroot/usr/lib/live/config/0086-cutefish-dm
+
+      - name: Build WeOS Live ISO (debian:trixie)
+        run: |
+          NAME="WeOS-1.0-${{ matrix.arch }}"
+          docker run --rm --privileged \
+            -v "$PWD/iso:/work" \
+            -w /work \
+            -e NAME="$NAME" \
+            debian:trixie \
+            bash -euxo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                apt-utils \
+                ca-certificates \
+                live-build
+              ./build.sh "$NAME"
+            '
+          sudo chown -R "$(id -u):$(id -g)" iso
+          cd iso
+          sha256sum "$NAME.iso" | tee "$NAME.iso.sha256"
+
+      - name: Upload ISO to v1.0.0 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NAME="WeOS-1.0-${{ matrix.arch }}"
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "WeOS 1.0 — Real Debian 13 + Cutefish 1.0 + Zpxv" --notes "Real bootable Linux Live/Install ISOs built on Debian 13 (Trixie) with the original Cutefish 1.0 Wayland+Skia desktop, bilingual English/Turkish support, and built-in Zpxv v1.0 compiler."
+          gh release upload v1.0.0 "iso/$NAME.iso" "iso/$NAME.iso.sha256" --clobber

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+# Add bilingual (Turkish & English) boot entries to grub.cfg if present
+for cfg in binary/boot/grub/grub.cfg binary/EFI/boot/grub.cfg; do
+    if [ -f "$cfg" ]; then
+        cat > "$cfg" << 'EOF'
+set default=0
+set timeout=5
+
+menuentry "WeOS 1.0 - Baslat (Turkce / TR Klavye)" {
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=weos hostname=weos locales=tr_TR.UTF-8 keyboard-layouts=tr nouveau.atomic=1
+    initrd /live/initrd.img
+}
+
+menuentry "WeOS 1.0 - Start (English / US Keyboard)" {
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=weos hostname=weos locales=en_US.UTF-8 keyboard-layouts=us nouveau.atomic=1
+    initrd /live/initrd.img
+}
+
+menuentry "WeOS 1.0 - Safe Graphics Mode" {
+    linux /live/vmlinuz boot=live components nomodeset username=weos hostname=weos locales=en_US.UTF-8
+    initrd /live/initrd.img
+}
+EOF
+    fi
+done

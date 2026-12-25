@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+
+# WeOS OS identity
+cat > /etc/os-release << 'EOF'
+PRETTY_NAME="WeOS 1.0 (Cutefish + Zpxv)"
+NAME="WeOS"
+VERSION_ID="1.0"
+VERSION="1.0 (Penguin)"
+ID=weos
+ID_LIKE=debian
+HOME_URL="https://github.com/TunaZpxv/WeOS"
+SUPPORT_URL="https://github.com/TunaZpxv/WeOS/issues"
+BUG_REPORT_URL="https://github.com/TunaZpxv/WeOS/issues"
+EOF
+
+# Pre-generate Turkish and English locales
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+    sed -i 's/^# *\(tr_TR.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+    locale-gen || true
+fi
+
+# Ensure permissions for live hook and Zpxv binaries
+chmod 0755 /usr/lib/live/config/0086-cutefish-dm 2>/dev/null || true
+chmod 0755 /usr/local/bin/zpxv 2>/dev/null || true
+chmod 0755 /usr/local/bin/wefetch 2>/dev/null || true
+chmod 0755 /usr/local/bin/weos-lang 2>/dev/null || true

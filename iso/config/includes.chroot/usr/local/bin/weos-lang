@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+LANG_CHOICE="$1"
+case "$LANG_CHOICE" in
+    tr|TR)
+        sudo update-locale LANG=tr_TR.UTF-8
+        echo "Dil Turkce (tr_TR.UTF-8) olarak ayarlandi. Degisikliklerin tamami icin oturumu yeniden acin."
+        ;;
+    en|EN)
+        sudo update-locale LANG=en_US.UTF-8
+        echo "Language set to English (en_US.UTF-8). Log out and back in to apply everywhere."
+        ;;
+    *)
+        echo "Usage: weos-lang [tr|en]"
+        echo "Kullanim: weos-lang [tr|en]"
+        ;;
+esac

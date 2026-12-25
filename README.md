@@ -1,73 +1,44 @@
-# WeOS
+# WeOS 1.0
 
 <p align="center">
-  <strong>A modern, CutefishOS-inspired frosted-glass operating system written from scratch in <a href="https://github.com/TunaZpxv/zpxv">Zpxv (.zpx)</a>.</strong>
-</p>
-
-<p align="center">
-  <img src="assets/weos-desktop.png" alt="WeOS Desktop running in QEMU UEFI" width="760"/>
+  <strong>A real, usable, Mac-like Linux operating system powered by Debian 13 (Trixie), the original Cutefish 1.0 Wayland+Skia desktop, and built-in <a href="https://github.com/TunaZpxv/zpxv">Zpxv v1.0</a>.</strong>
 </p>
 
 ---
 
-## Highlights
+## What Makes WeOS 1.0 Real & Complete?
 
-- **100% Zpxv Native Kernel & Desktop:** Compiled with `zpxv --freestanding` to native `x86_64` and `arm64` UEFI PE/COFF executables (`BOOTX64.EFI` and `BOOTAA64.EFI`) — no Linux kernel, no libc.
-- **CutefishOS-Inspired Frosted-Glass UI (`WeWM`):**
-  - Translucent top panel with **Workspace Switcher (`1 · 2 · 3`)**, live **TR / EN language toggle**, **Light / Dark theme toggle**, and live **RTC clock**.
-  - Floating bottom dock with hover lift and running-app indicator dots.
-  - Rounded, shadowed windows with traffic-light controls (Close / Minimize / Maximize) and smooth dragging.
-- **Bilingual Operating System (English & Turkish):** Switch between **Türkçe** and **English** instantly from the top bar, `WeSettings`, or by pressing `L`.
-- **7 Built-in Apps:**
-  1. `WeTerm` (Terminal with `wefetch` system info)
-  2. `WeFiles` (Cutefish-style sidebar file manager)
-  3. `WePad` (Notes & welcome viewer)
-  4. `WeSettings` (Language, Dark/Light theme, 4 wallpapers, 6 accent colors, Reboot & Shutdown)
-  5. `WeCalc` (Calculator)
-  6. `WeMon` (Live System Monitor)
-  7. `Penguin Dive` (Playable mini-game right inside a WeOS window!)
+- **Real Linux Foundation (Debian 13 Trixie):** Full hardware support, Linux 6.x kernel, `PipeWire` audio, `NetworkManager`, `APT` package manager, `sudo`, `systemd`, `zram`, GPU acceleration (`Mesa` / `Vulkan`), **Chromium** browser, and a built-in **live-to-disk installer** (`cutefish-installer`).
+- **Original Cutefish 1.0 Desktop:** Real `cutefish-compositor` + `cutefish-toolkit` (C++ / Wayland / Skia), real blurred top bar, animated dock, Control Center, full-screen Launcher, File Manager, System Settings, Terminal, Text Editor, Calculator, Calendar, Clock, System Monitor, Video Player (`mpv`), Image/PDF Preview, and Display Manager (`cutefish-dm`).
+- **Bilingual From Boot (Turkish & English):**
+  - Choose **WeOS 1.0 - Baslat (Turkce / TR Klavye)** or **WeOS 1.0 - Start (English / US Keyboard)** directly from the GRUB boot menu.
+  - Switch anytime inside the OS via `weos-lang tr` or `weos-lang en`.
+- **Built-in Zpxv v1.0 Environment:**
+  - `/usr/local/bin/zpxv` compiler + `/usr/share/zpxv/std` standard library (`http`, `sqlite`, `discord`, `gfx`, `os`) + `clang`, `libcurl`, `sqlite3`, `openssl`.
+  - `/usr/local/bin/wefetch` — Penguin system info tool written in Zpxv!
 
 ---
 
-## Download Bootable ISOs
+## Download Real Bootable ISOs
 
-Prebuilt dual-architecture UEFI ISOs are published on the [Releases](https://github.com/TunaZpxv/WeOS/releases) page:
+Built automatically via GitHub Actions on native `amd64` and `arm64` runners and published on **[Releases (`v1.0.0`)](https://github.com/TunaZpxv/WeOS/releases/tag/v1.0.0)**:
 
-- **`WeOS-v0.1.0-arm64.iso`** — For Apple Silicon Macs (**UTM** / `qemu-system-aarch64`)
-- **`WeOS-v0.1.0-x86_64.iso`** — For Intel/AMD PCs, **VirtualBox**, **VMware**, **QEMU x86_64**, and USB drives
-
----
-
-## Running WeOS in UTM (Apple Silicon Mac)
-
-1. Download **`WeOS-v0.1.0-arm64.iso`** from the [latest release](https://github.com/TunaZpxv/WeOS/releases/latest).
-2. Open **UTM** and click **Create a New Virtual Machine**.
-3. Choose **Virtualize** → **Other**.
-4. Under **Boot ISO Image**, select `WeOS-v0.1.0-arm64.iso`.
-5. Hardware: **1024 MB RAM**, **1–2 CPU cores**.
-6. Storage: you can leave it small or skip (WeOS runs entirely from memory).
-7. Click **Save** → **Play (▶)** and enjoy WeOS!
-
-*(Press `L` anytime to toggle Turkish/English, `T` to toggle Dark/Light theme, or `1`/`2`/`3` to switch workspaces.)*
-
-See [docs/UTM-GUIDE.md](docs/UTM-GUIDE.md) for detailed instructions.
+- **`WeOS-1.0-arm64.iso`** (~1.7 GB) — For Apple Silicon Macs (**UTM** / QEMU ARM64)
+- **`WeOS-1.0-amd64.iso`** (~1.7 GB) — For Intel/AMD PCs, **VirtualBox**, **VMware**, **QEMU x86_64**, and USB drives
 
 ---
 
-## Building From Source
+## Running WeOS 1.0 in UTM (Apple Silicon Mac)
 
-Prerequisites: `zpxv` compiler (`v1.0.0+`), `clang`, `lld`, `mtools`, `xorriso`.
+1. Download **`WeOS-1.0-arm64.iso`** from the [v1.0.0 Release](https://github.com/TunaZpxv/WeOS/releases/tag/v1.0.0).
+2. Open **UTM** → **Create a New Virtual Machine (+)**.
+3. Select **Virtualize** → **Linux**.
+4. Under **Boot ISO Image**, select `WeOS-1.0-arm64.iso`.
+5. Hardware: **4096 MB RAM** (2048 MB minimum), **4 CPU cores**, **20+ GB disk** (if you want to install to disk using the built-in Cutefish installer).
+6. In **Display**, enable **virtio-gpu-gl-pci** (or `virtio-ramfb`) for smooth Wayland + Skia graphics.
+7. Click **Save** → **Play (▶)** and choose **Turkish** or **English** at the boot menu!
 
-```bash
-./scripts/build_iso.sh
-```
-
-This outputs:
-- `build/WeOS-v0.1.0-x86_64.iso`
-- `build/WeOS-v0.1.0-arm64.iso`
-- `build/SHA256SUMS.txt`
-
----
+Default live user: **`weos`** (passwordless `sudo`, automatic desktop login).
 
 ## License
 
