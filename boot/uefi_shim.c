@@ -1,4 +1,5 @@
 #include "uefi_shim.h"
+#include "weos_assets.h"
 
 #if defined(__x86_64__) || defined(_M_X64)
 #define EFIAPI __attribute__((ms_abi))
@@ -270,6 +271,139 @@ uint8_t weos_font_row(int32_t code, int32_t row) {
     if (row < 0 || row > 7) return 0;
     if (code >= 32 && code <= 126) return FONT8X8[code - 32][row];
     return 0;
+}
+
+static inline uint32_t blend_rgb(uint32_t dst, uint32_t sr, uint32_t sg, uint32_t sb, uint32_t a) {
+    uint32_t inv = 255u - a;
+    uint32_t dr = (dst >> 16) & 0xFFu;
+    uint32_t dg = (dst >> 8) & 0xFFu;
+    uint32_t db = dst & 0xFFu;
+    uint32_t r = (sr * a + dr * inv) / 255u;
+    uint32_t g = (sg * a + dg * inv) / 255u;
+    uint32_t b = (sb * a + db * inv) / 255u;
+    return (r << 16) | (g << 8) | b;
+}
+
+void weos_draw_text_aa(const char* s, int32_t x, int32_t y, uint32_t color) {
+    if (!g_backbuf || !s) return;
+    uint32_t sr = (color >> 16) & 0xFFu;
+    uint32_t sg = (color >> 8) & 0xFFu;
+    uint32_t sb = color & 0xFFu;
+    int32_t cx = x;
+    for (int i = 0; s[i] != '\0'; i++) {
+        int code = (unsigned char)s[i];
+        if (code < 32 || code > 126) { cx += 6; continue; }
+        int gi = code - 32;
+        const uint8_t* alpha = &WEOS_FONT_ALPHA[gi * WEOS_FONT_W * WEOS_FONT_H];
+        for (int gy = 0; gy < WEOS_FONT_H; gy++) {
+            int py = y + gy;
+            if (py < 0 || py >= (int32_t)g_fb_h) continue;
+            uint32_t* row = g_backbuf + (size_t)py * g_fb_w;
+            for (int gx = 0; gx < WEOS_FONT_W; gx++) {
+                uint8_t a = alpha[gy * WEOS_FONT_W + gx];
+                if (a == 0) continue;
+                int px = cx + gx;
+                if (px < 0 || px >= (int32_t)g_fb_w) continue;
+                row[px] = blend_rgb(row[px], sr, sg, sb, a);
+            }
+        }
+        cx += WEOS_FONT_ADV[gi];
+    }
+}
+
+void weos_draw_icon(int32_t id, int32_t x, int32_t y) {
+    if (!g_backbuf || id < 0 || id >= WEOS_NUM_ICONS) return;
+    const uint32_t* ic = WEOS_ICONS[id];
+    for (int iy = 0; iy < WEOS_ICON_SZ; iy++) {
+        int py = y + iy;
+        if (py < 0 || py >= (int32_t)g_fb_h) continue;
+        uint32_t* row = g_backbuf + (size_t)py * g_fb_w;
+        for (int ix = 0; ix < WEOS_ICON_SZ; ix++) {
+            uint32_t p = ic[iy * WEOS_ICON_SZ + ix];
+            uint32_t a = (p >> 24) & 0xFFu;
+            if (a == 0) continue;
+            int px = x + ix;
+            if (px < 0 || px >= (int32_t)g_fb_w) continue;
+            uint32_t sr = (p >> 16) & 0xFFu;
+            uint32_t sg = (p >> 8) & 0xFFu;
+            uint32_t sb = p & 0xFFu;
+            row[px] = (a == 255u) ? (p & 0xFFFFFFu) : blend_rgb(row[px], sr, sg, sb, a);
+        }
+    }
+}
+
+static inline int32_t clamp_i(int32_t v, int32_t lo, int32_t hi) {
+    return (v < lo) ? lo : ((v > hi) ? hi : v);
+}
+
+void weos_draw_wallpaper(int32_t idx) {
+    if (!g_backbuf) return;
+    // CutefishOS-inspired smooth multi-point mesh gradient wallpaper
+    int32_t w = (int32_t)g_fb_w;
+    int32_t h = (int32_t)g_fb_h;
+
+    int32_t c0[3], c1[3], c2[3], c3[3];
+    if (idx == 1) { // Nordic Aurora
+        c0[0]=14; c0[1]=32; c0[2]=68;  c1[0]=16; c1[1]=185; c1[2]=129;
+        c2[0]=6;  c2[1]=78; c2[2]=118; c3[0]=139; c3[1]=92; c3[2]=246;
+    } else if (idx == 2) { // Sunset Coral
+        c0[0]=49; c0[1]=46; c0[2]=129; c1[0]=244; c1[1]=114; c1[2]=182;
+        c2[0]=251; c2[1]=146; c2[2]=60; c3[0]=124; c3[1]=58; c3[2]=237;
+    } else if (idx == 3) { // Midnight Deep
+        c0[0]=10; c0[1]=18; c0[2]=48;  c1[0]=37; c1[1]=99; c1[2]=235;
+        c2[0]=15; c2[1]=23; c2[2]=62;  c3[0]=56; c3[1]=189; c3[2]=248;
+    } else { // Cutefish Lagoon (default)
+        c0[0]=24; c0[1]=72; c0[2]=168; c1[0]=56; c1[1]=189; c1[2]=248;
+        c2[0]=18; c2[1]=112; c2[2]=176; c3[0]=129; c3[1]=140; c3[2]=248;
+    }
+
+    for (int32_t y = 0; y < h; y++) {
+        int32_t ty = (y * 256) / h;
+        int32_t it_y = 256 - ty;
+        // Soft silky diagonal wave modulation
+        int32_t wave = ((y * 3 + (y * y) / 480) & 255);
+        if (wave > 128) wave = 256 - wave;
+        uint32_t* row = g_backbuf + (size_t)y * w;
+        for (int32_t x = 0; x < w; x++) {
+            int32_t tx = (x * 256) / w;
+            int32_t it_x = 256 - tx;
+            int32_t w0 = (it_x * it_y) >> 8;
+            int32_t w1 = (tx * it_y) >> 8;
+            int32_t w2 = (it_x * ty) >> 8;
+            int32_t w3 = (tx * ty) >> 8;
+            int32_t r = (c0[0]*w0 + c1[0]*w1 + c2[0]*w2 + c3[0]*w3) >> 8;
+            int32_t g = (c0[1]*w0 + c1[1]*w1 + c2[1]*w2 + c3[1]*w3) >> 8;
+            int32_t b = (c0[2]*w0 + c1[2]*w1 + c2[2]*w2 + c3[2]*w3) >> 8;
+            // Subtle silky highlight ribbon
+            int32_t dx = x - (w / 2);
+            int32_t dy = y - (h / 2) + (dx / 5);
+            int32_t band = (dy > -120 && dy < 120) ? (120 - (dy < 0 ? -dy : dy)) : 0;
+            int32_t boost = (band * 22) / 120;
+            r = clamp_i(r + boost, 0, 255);
+            g = clamp_i(g + boost + (wave >> 4), 0, 255);
+            b = clamp_i(b + boost * 2, 0, 255);
+            row[x] = ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+        }
+    }
+}
+
+void weos_blur_rect(int32_t x, int32_t y, int32_t w, int32_t h) {
+    // Fast horizontal + vertical 2-pass blur for genuine frosted-glass windows & dock
+    if (!g_backbuf) return;
+    int32_t x0 = clamp_i(x, 1, (int32_t)g_fb_w - 2);
+    int32_t y0 = clamp_i(y, 1, (int32_t)g_fb_h - 2);
+    int32_t x1 = clamp_i(x + w, 1, (int32_t)g_fb_w - 2);
+    int32_t y1 = clamp_i(y + h, 1, (int32_t)g_fb_h - 2);
+    for (int32_t py = y0; py < y1; py++) {
+        uint32_t* row = g_backbuf + (size_t)py * g_fb_w;
+        for (int32_t px = x0; px < x1; px++) {
+            uint32_t p0 = row[px - 1], p1 = row[px], p2 = row[px + 1];
+            uint32_t r = (((p0>>16)&0xFF)+((p1>>16)&0xFF)*2+((p2>>16)&0xFF)) >> 2;
+            uint32_t g = (((p0>>8)&0xFF)+((p1>>8)&0xFF)*2+((p2>>8)&0xFF)) >> 2;
+            uint32_t b = ((p0&0xFF)+(p1&0xFF)*2+(p2&0xFF)) >> 2;
+            row[px] = (r << 16) | (g << 8) | b;
+        }
+    }
 }
 
 uint32_t weos_fb_width(void) { return g_fb_w; }

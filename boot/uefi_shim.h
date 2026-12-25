@@ -34,4 +34,10 @@ int32_t weos_arch_id(void);
 // Minimal 8x8 ASCII + Turkish glyph lookup (returns 1 byte row 0..7)
 uint8_t weos_font_row(int32_t code, int32_t row);
 
+// WeOS v0.2 Smooth Graphics Helpers (using embedded AA font & RGBA squircle icons)
+void weos_draw_text_aa(const char* s, int32_t x, int32_t y, uint32_t color);
+void weos_draw_icon(int32_t id, int32_t x, int32_t y);
+void weos_draw_wallpaper(int32_t idx);
+void weos_blur_rect(int32_t x, int32_t y, int32_t w, int32_t h);
+
 #endif

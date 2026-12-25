@@ -22,6 +22,10 @@ extern fn weos_reboot()
 extern fn weos_shutdown()
 extern fn weos_arch_id() -> i32
 extern fn weos_font_row(code: i32, row: i32) -> u8
+extern fn weos_draw_text_aa(s: str, x: i32, y: i32, color: u32)
+extern fn weos_draw_icon(id: i32, x: i32, y: i32)
+extern fn weos_draw_wallpaper(idx: i32)
+extern fn weos_blur_rect(x: i32, y: i32, w: i32, h: i32)
 
 // ---- Global Desktop State ----
 static var G_FB: *mut u32 = null
@@ -205,14 +209,7 @@ fn draw_char(ch: i32, x: i32, y: i32, scale: i32, color: u32) {
 }
 
 fn draw_text(s: str, x: i32, y: i32, scale: i32, color: u32) {
-    let p = s as *u8
-    var i: i32 = 0
-    var cx = x
-    while p[i] != 0 {
-        draw_char(p[i] as i32, cx, y, scale, color)
-        cx += 8 * scale
-        i += 1
-    }
+    weos_draw_text_aa(s, x, y - 4, color)
 }
 
 fn draw_num2(val: u32, x: i32, y: i32, scale: i32, color: u32) {
@@ -266,33 +263,9 @@ fn win_title(id: i32) -> str {
     }
 }
 
-// ---- Wallpapers (CutefishOS aesthetic gradients) ----
+// ---- Wallpapers (CutefishOS aesthetic smooth mesh gradients) ----
 fn draw_wallpaper() {
-    var r0: i32 = 16; var g0: i32 = 42; var b0: i32 = 104
-    var r1: i32 = 45; var g1: i32 = 168; var b1: i32 = 196
-    match G_WALLPAPER {
-        1 => { r0 = 10; g0 = 26; b0 = 48; r1 = 22; g1 = 163; b1 = 120 }   // Aurora
-        2 => { r0 = 46; g0 = 22; b0 = 84; r1 = 236; g1 = 106; b1 = 84 }   // Sunset Coral
-        3 => { r0 = 8; g0 = 12; b0 = 36; r1 = 30; g1 = 58; b1 = 138 }     // Midnight Deep
-        _ => {}
-    }
-
-    var y: i32 = 0
-    while y < G_H {
-        let r = r0 + ((r1 - r0) * y) / G_H
-        let g = g0 + ((g1 - g0) * y) / G_H
-        let b = b0 + ((b1 - b0) * y) / G_H
-        let c = rgb(r, g, b)
-        let row = y * G_W
-        var x: i32 = 0
-        while x < G_W {
-            G_FB[row + x] = c
-            x += 1
-        }
-        y += 1
-    }
-
-    // Clean Cutefish-style smooth gradient (no harsh rectangular glow box)
+    weos_draw_wallpaper(G_WALLPAPER)
 }
 
 // ---- Top Bar (Frosted Glass) ----
@@ -351,54 +324,34 @@ fn draw_topbar() {
     draw_num2(ss, cx + 48, 11, 1, fg)
 }
 
-// ---- Floating Bottom Dock ----
+// ---- Floating Bottom Dock (Frosted Glass + Real 48x48 Squircle Icons) ----
 fn draw_dock(mx: i32, my: i32) {
-    let icon_sz: i32 = 42
+    let icon_sz: i32 = 48
     let gap: i32 = 12
-    let total_w = NUM_WINS * icon_sz + (NUM_WINS - 1) * gap + 28
+    let total_w = NUM_WINS * icon_sz + (NUM_WINS - 1) * gap + 32
     let dx = (G_W - total_w) / 2
-    let dy = G_H - 68
-    var dock_bg = rgb(245, 248, 255)
-    if G_DARK == 1 { dock_bg = rgb(14, 20, 44) }
+    let dy = G_H - 74
+    var dock_bg = rgb(248, 250, 255)
+    if G_DARK == 1 { dock_bg = rgb(16, 22, 46) }
 
-    fill_round(dx, dy, total_w, 56, 16, dock_bg, 205)
+    // Frosted blur + soft shadow + glass border
+    fill_round(dx + 2, dy + 5, total_w, 64, 18, rgb(4, 8, 24), 60)
+    weos_blur_rect(dx, dy, total_w, 64)
+    fill_round(dx, dy, total_w, 64, 18, dock_bg, 180)
+    blend_rect(dx + 16, dy, total_w - 32, 1, rgb(255, 255, 255), 85)
 
     var i: i32 = 0
     while i < NUM_WINS {
-        let ix = dx + 14 + i * (icon_sz + gap)
-        var iy = dy + 7
-        // Hover lift
+        let ix = dx + 16 + i * (icon_sz + gap)
+        var iy = dy + 6
         if mx >= ix && mx <= ix + icon_sz && my >= iy - 6 && my <= iy + icon_sz {
-            iy -= 4
+            iy -= 5
         }
-        var ic = rgb(56, 189, 248)
-        match i {
-            0 => { ic = rgb(30, 41, 59) }      // Terminal
-            1 => { ic = rgb(59, 130, 246) }    // Files
-            2 => { ic = rgb(245, 158, 11) }    // Notes
-            3 => { ic = rgb(100, 116, 139) }   // Settings
-            4 => { ic = rgb(16, 185, 129) }    // Calc
-            5 => { ic = rgb(139, 92, 246) }    // Monitor
-            _ => { ic = rgb(249, 115, 22) }    // Penguin Game
-        }
-        fill_round(ix, iy, icon_sz, icon_sz, 10, ic, 245)
-
-        // Simple crisp icon glyph
-        var lbl: str = "PG"
-        match i {
-            0 => { lbl = ">_" }
-            1 => { lbl = "FS" }
-            2 => { lbl = "NT" }
-            3 => { lbl = "OS" }
-            4 => { lbl = "+=" }
-            5 => { lbl = "SI" }
-            _ => { lbl = "PG" }
-        }
-        draw_text(lbl, ix + 13, iy + 17, 1, rgb(255, 255, 255))
+        weos_draw_icon(i, ix, iy)
 
         // Open indicator dot
         if W_OPEN[i] == 1 {
-            fill_circle(ix + icon_sz / 2, dy + 52, 2, accent_color())
+            fill_circle(ix + icon_sz / 2, dy + 59, 2, accent_color())
         }
         i += 1
     }
@@ -544,12 +497,15 @@ fn draw_window(id: i32) {
         fg = rgb(240, 246, 255)
     }
 
-    // Soft multi-layer shadow
-    fill_round(x + 4, y + 6, w, h, 12, rgb(4, 8, 24), 70)
-    // Frosted body
-    fill_round(x, y, w, h, 12, body_bg, 222)
+    // Soft multi-layer shadow + real frosted glass blur
+    fill_round(x + 6, y + 10, w, h, 14, rgb(4, 8, 24), 48)
+    fill_round(x + 3, y + 5, w, h, 14, rgb(4, 8, 24), 60)
+    weos_blur_rect(x, y, w, h)
+    // Frosted body + subtle glass rim highlight
+    fill_round(x, y, w, h, 14, body_bg, 208)
     // Title bar
-    fill_round(x, y, w, 30, 12, bar_bg, 240)
+    fill_round(x, y, w, 32, 14, bar_bg, 232)
+    blend_rect(x + 14, y, w - 28, 1, rgb(255, 255, 255), 80)
     // Traffic light buttons (Close / Min / Max)
     fill_circle(x + 16, y + 15, 6, rgb(239, 68, 68))
     fill_circle(x + 36, y + 15, 6, rgb(245, 158, 11))

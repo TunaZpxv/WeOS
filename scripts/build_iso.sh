@@ -25,9 +25,12 @@ build_arch() {
     clang --target="$target" -std=c11 -ffreestanding -fno-stack-protector $extra_cflags -O2 \
         -c "$ROOT/boot/uefi_shim.c" -o "$BUILD/shim_${arch}.obj"
 
+    clang --target="$target" -std=c11 -ffreestanding -fno-stack-protector $extra_cflags -O2 \
+        -c "$ROOT/boot/weos_assets.c" -o "$BUILD/assets_${arch}.obj"
+
     "$LLD_LINK" /subsystem:efi_application /entry:efi_main \
         /out:"$BUILD/${efi_name}" \
-        "$BUILD/shim_${arch}.obj" "$BUILD/kernel_${arch}.obj"
+        "$BUILD/shim_${arch}.obj" "$BUILD/assets_${arch}.obj" "$BUILD/kernel_${arch}.obj"
 
     # Build FAT16/FAT32 EFI System Partition image
     local esp="$BUILD/esp_${arch}.img"
